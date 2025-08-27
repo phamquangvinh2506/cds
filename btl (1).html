@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xuất Thông Tin Hóa Đơn Siêu Thị - OCR</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 30px;
+        }
+
+        .upload-section {
+            background: #f8f9ff;
+            border-radius: 15px;
+            padding: 30px;
+            border: 2px dashed #4facfe;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .upload-section:hover {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+
+        .upload-area {
+            cursor: pointer;
+            padding: 40px 20px;
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            color: #4facfe;
+            margin-bottom: 20px;
+        }
+
+        .upload-text {
+            font-size: 1.2rem;
+            color: #333;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .upload-subtext {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .preview-container {
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        .preview-image {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .results-section {
+            background: #fff;
+            border-radius: 15px;
+            padding: 30px;
+            border: 1px solid #e0e6ed;
+        }
+
+        .results-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f4ff;
+        }
+
+        .results-icon {
+            font-size: 2rem;
+            color: #4facfe;
+            margin-right: 15px;
+        }
+
+        .results-title {
+            font-size: 1.5rem;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .info-grid {
+            display: grid;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .info-item {
+            background: #f8f9ff;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #4facfe;
+        }
+
+        .info-label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .info-value {
+            font-size: 1.1rem;
+            color: #555;
+            word-break: break-word;
+        }
+
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .items-table th {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .items-table td {
+            padding: 15px;
+            border-bottom: 1px solid #f0f4ff;
+        }
+
+        .items-table tr:hover {
+            background: #f8f9ff;
+        }
+
+        .total-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .total-amount {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-top: 10px;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4facfe;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(79, 172, 254, 0.4);
+        }
+
+        .error-message {
+            background: #ffe6e6;
+            color: #d63031;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            border-left: 4px solid #d63031;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                gap: 20px;
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧾 Trích Xuất Thông Tin Hóa Đơn</h1>
+            <p>Sử dụng công nghệ OCR tiên tiến để trích xuất thông tin từ hóa đơn bằng mọi ngôn ngữ</p>
+        </div>
+
+        <div class="main-content">
+            <div class="upload-section">
+                <div class="language-selector" style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #333;">🌐 Select Language / Chọn ngôn ngữ:</label>
+                    <select id="languageSelect" style="width: 100%; padding: 12px; border: 2px solid #4facfe; border-radius: 8px; font-size: 1rem; background: white;">
+                        <option value="auto">🔍 Auto-detect (Tự động nhận diện)</option>
+                        <option value="eng">🇺🇸 English</option>
+                        <option value="vie">🇻🇳 Tiếng Việt</option>
+                        <option value="chi_sim">🇨🇳 中文 (简体)</option>
+                        <option value="chi_tra">🇹🇼 中文 (繁體)</option>
+                        <option value="jpn">🇯🇵 日本語</option>
+                        <option value="kor">🇰🇷 한국어</option>
+                        <option value="tha">🇹🇭 ไทย</option>
+                        <option value="fra">🇫🇷 Français</option>
+                        <option value="deu">🇩🇪 Deutsch</option>
+                        <option value="spa">🇪🇸 Español</option>
+                        <option value="ita">🇮🇹 Italiano</option>
+                        <option value="por">🇵🇹 Português</option>
+                        <option value="rus">🇷🇺 Русский</option>
+                        <option value="ara">🇸🇦 العربية</option>
+                        <option value="hin">🇮🇳 हिन्दी</option>
+                        <option value="ben">🇧🇩 বাংলা</option>
+                        <option value="tam">🇱🇰 தமிழ்</option>
+                        <option value="tel">🇮🇳 తెలుగు</option>
+                        <option value="mal">🇮🇳 മലയാളം</option>
+                        <option value="kan">🇮🇳 ಕನ್ನಡ</option>
+                        <option value="guj">🇮🇳 ગુજરાતી</option>
+                        <option value="pan">🇮🇳 ਪੰਜਾਬੀ</option>
+                        <option value="urd">🇵🇰 اردو</option>
+                        <option value="fas">🇮🇷 فارسی</option>
+                        <option value="heb">🇮🇱 עברית</option>
+                        <option value="tur">🇹🇷 Türkçe</option>
+                        <option value="pol">🇵🇱 Polski</option>
+                        <option value="nld">🇳🇱 Nederlands</option>
+                        <option value="swe">🇸🇪 Svenska</option>
+                        <option value="nor">🇳🇴 Norsk</option>
+                        <option value="dan">🇩🇰 Dansk</option>
+                        <option value="fin">🇫🇮 Suomi</option>
+                        <option value="hun">🇭🇺 Magyar</option>
+                        <option value="ces">🇨🇿 Čeština</option>
+                        <option value="slk">🇸🇰 Slovenčina</option>
+                        <option value="slv">🇸🇮 Slovenščina</option>
+                        <option value="hrv">🇭🇷 Hrvatski</option>
+                        <option value="srp">🇷🇸 Српски</option>
+                        <option value="bul">🇧🇬 Български</option>
+                        <option value="ron">🇷🇴 Română</option>
+                        <option value="ell">🇬🇷 Ελληνικά</option>
+                        <option value="ukr">🇺🇦 Українська</option>
+                        <option value="bel">🇧🇾 Беларуская</option>
+                        <option value="lit">🇱🇹 Lietuvių</option>
+                        <option value="lav">🇱🇻 Latviešu</option>
+                        <option value="est">🇪🇪 Eesti</option>
+                        <option value="mlt">🇲🇹 Malti</option>
+                        <option value="isl">🇮🇸 Íslenska</option>
+                        <option value="gle">🇮🇪 Gaeilge</option>
+                        <option value="cym">🏴󠁧󠁢󠁷󠁬󠁳󠁿 Cymraeg</option>
+                        <option value="cat">🇪🇸 Català</option>
+                        <option value="eus">🇪🇸 Euskera</option>
+                        <option value="glg">🇪🇸 Galego</option>
+                        <option value="swa">🇰🇪 Kiswahili</option>
+                        <option value="amh">🇪🇹 አማርኛ</option>
+                        <option value="msa">🇲🇾 Bahasa Melayu</option>
+                        <option value="ind">🇮🇩 Bahasa Indonesia</option>
+                        <option value="tgl">🇵🇭 Filipino</option>
+                        <option value="lao">🇱🇦 ລາວ</option>
+                        <option value="mya">🇲🇲 မြန်မာ</option>
+                        <option value="khm">🇰🇭 ខ្មែរ</option>
+                        <option value="sin">🇱🇰 සිංහල</option>
+                        <option value="nep">🇳🇵 नेपाली</option>
+                        <option value="mar">🇮🇳 मराठी</option>
+                        <option value="ori">🇮🇳 ଓଡ଼ିଆ</option>
+                        <option value="asm">🇮🇳 অসমীয়া</option>
+                    </select>
+                </div>
+                
+                <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                    <div class="upload-icon">📷</div>
+                    <div class="upload-text">Tải Lên Hình Ảnh Hóa Đơn</div>
+                    <div class="upload-subtext">Hỗ trợ JPG, PNG, PDF (tối đa 10MB) - Hỗ trợ tất cả ngôn ngữ</div>
+                </div>
+                <input type="file" id="fileInput" accept="image/*,.pdf" onchange="handleFileUpload(event)">
+                
+                <div class="preview-container" id="previewContainer" style="display: none;">
+                    <img id="previewImage" class="preview-image" alt="Preview">
+                    <button class="btn" onclick="processImage()">🔍 Phân Tích Hóa Đơn</button>
+                </div>
+
+                <div class="loading" id="loadingSection">
+                    <div class="loading-spinner"></div>
+                    <p>Đang xử lý hình ảnh...</p>
+                    <p style="font-size: 0.9rem; color: #666; margin-top: 10px;">Vui lòng đợi trong giây lát</p>
+                </div>
+            </div>
+
+            <div class="results-section">
+                <div class="results-header">
+                    <div class="results-icon">📊</div>
+                    <div class="results-title">Thông Tin Hóa Đơn</div>
+                </div>
+
+                <div id="resultsContent">
+                    <div style="text-align: center; color: #666; padding: 40px;">
+                        <div style="font-size: 3rem; margin-bottom: 20px;">📋</div>
+                        <p>Tải lên hình ảnh hóa đơn để bắt đầu phân tích</p>
+                        <p style="font-size: 0.9rem; margin-top: 10px;">Hỗ trợ hơn 60 ngôn ngữ trên toàn thế giới</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+
+    <script>
+        let uploadedFile = null;
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            uploadedFile = file;
+            
+            // Show preview
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const previewContainer = document.getElementById('previewContainer');
+                const previewImage = document.getElementById('previewImage');
+                
+                previewImage.src = e.target.result;
+                previewContainer.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function processImage() {
+            if (!uploadedFile) return;
+
+            const loadingSection = document.getElementById('loadingSection');
+            const resultsContent = document.getElementById('resultsContent');
+            const selectedLanguage = document.getElementById('languageSelect').value;
+            
+            loadingSection.style.display = 'block';
+            
+            try {
+                // Determine language for OCR
+                let ocrLanguage = selectedLanguage;
+                if (selectedLanguage === 'auto') {
+                    // Use multiple common languages for auto-detection
+                    ocrLanguage = 'eng+vie+chi_sim+jpn+kor+fra+deu+spa+rus+ara';
+                }
+
+                // Process with Tesseract.js
+                const { data: { text } } = await Tesseract.recognize(uploadedFile, ocrLanguage, {
+                    logger: m => {
+                        if (m.status === 'recognizing text') {
+                            const progress = Math.round(m.progress * 100);
+                            loadingSection.innerHTML = `
+                                <div class="loading-spinner"></div>
+                                <p>Đang nhận diện văn bản... ${progress}%</p>
+                                <p style="font-size: 0.9rem; color: #666; margin-top: 10px;">Xử lý bằng ${getLanguageName(selectedLanguage)}</p>
+                            `;
+                        }
+                    }
+                });
+
+                // Parse the extracted text
+                const receiptInfo = parseReceiptText(text, selectedLanguage);
+                displayResults(receiptInfo, text, selectedLanguage);
+                
+            } catch (error) {
+                console.error('OCR Error:', error);
+                resultsContent.innerHTML = `
+                    <div class="error-message">
+                        <strong>Lỗi xử lý:</strong> Không thể đọc được hóa đơn. Vui lòng thử lại với hình ảnh rõ nét hơn.
+                    </div>
+                `;
+            } finally {
+                loadingSection.style.display = 'none';
+            }
+        }
+
+        function getLanguageName(langCode) {
+            const languages = {
+                'auto': 'Tự động nhận diện',
+                'eng': 'Tiếng Anh',
+                'vie': 'Tiếng Việt',
+                'chi_sim': 'Tiếng Trung (Giản thể)',
+                'chi_tra': 'Tiếng Trung (Phồn thể)',
+                'jpn': 'Tiếng Nhật',
+                'kor': 'Tiếng Hàn',
+                'tha': 'Tiếng Thái',
+                'fra': 'Tiếng Pháp',
+                'deu': 'Tiếng Đức',
+                'spa': 'Tiếng Tây Ban Nha',
+                'ita': 'Tiếng Ý',
+                'por': 'Tiếng Bồ Đào Nha',
+                'rus': 'Tiếng Nga',
+                'ara': 'Tiếng Ả Rập',
+                'hin': 'Tiếng Hindi'
+            };
+            return languages[langCode] || 'Ngôn ngữ đã chọn';
+        }
+
+        function parseReceiptText(text, language = 'auto') {
+            // Universal parsing logic for receipts in any language
+            const lines = text.split('\n').filter(line => line.trim());
+            
+            const receiptInfo = {
+                storeName: '',
+                address: '',
+                phone: '',
+                date: '',
+                time: '',
+                receiptNumber: '',
+                items: [],
+                subtotal: '',
+                tax: '',
+                total: '',
+                cashier: '',
+                currency: detectCurrency(text)
+            };
+
+            // Extract store name (usually first few lines)
+            if (lines.length > 0) {
+                receiptInfo.storeName = lines[0].trim();
+            }
+
+            // Multilingual patterns for common receipt elements
+            const patterns = {
+                // Date patterns (various formats)
+                date: [
+                    /\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}/g,
+                    /\d{4}[\/\-\.]\d{1,2}[\/\-\.]\d{1,2}/g,
+                    /\d{1,2}\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\s+\d{4}/gi
+                ],
+                
+                // Time patterns
+                time: /\d{1,2}:\d{2}(:\d{2})?(\s*(AM|PM|am|pm))?/g,
+                
+                // Phone patterns (international)
+                phone: /(\+?\d{1,4}[\s\-]?)?\(?\d{3,4}\)?[\s\-]?\d{3,4}[\s\-]?\d{3,4}/g,
+                
+                // Total keywords in multiple languages
+                totalKeywords: [
+                    'total', 'tổng', 'sum', 'suma', 'somme', 'gesamt', 'totale', 'итого', 'مجموع', 
+                    'कुल', '总计', '合計', '총액', 'รวม', 'jumlah', 'toplam', 'összesen', 'celkem',
+                    'yhteensä', 'totaal', 'total', 'сума', 'ukupno', 'viso', 'kopā', 'kokku'
+                ],
+                
+                // Tax keywords
+                taxKeywords: [
+                    'tax', 'vat', 'thuế', 'impôt', 'steuer', 'tassa', 'налог', 'ضريبة',
+                    'कर', '税', '세금', 'ภาษี', 'pajak', 'vergi', 'adó', 'daň', 'vero'
+                ],
+                
+                // Receipt number keywords
+                receiptKeywords: [
+                    'receipt', 'bill', 'invoice', 'hóa đơn', 'facture', 'rechnung', 'fattura',
+                    'счет', 'فاتورة', 'रसीद', '收据', '영수증', 'ใบเสร็จ', 'kwitansi', 'fiş'
+                ]
+            };
+
+            // Look for patterns in each line
+            lines.forEach((line, index) => {
+                const lowerLine = line.toLowerCase();
+                
+                // Date extraction
+                patterns.date.forEach(datePattern => {
+                    const dateMatch = line.match(datePattern);
+                    if (dateMatch && !receiptInfo.date) {
+                        receiptInfo.date = dateMatch[0];
+                    }
+                });
+                
+                // Time extraction
+                const timeMatch = line.match(patterns.time);
+                if (timeMatch && !receiptInfo.time) {
+                    receiptInfo.time = timeMatch[0];
+                }
+                
+                // Phone extraction
+                const phoneMatch = line.match(patterns.phone);
+                if (phoneMatch && !receiptInfo.phone) {
+                    receiptInfo.phone = phoneMatch[0];
+                }
+                
+                // Total amount extraction
+                const hasTotal = patterns.totalKeywords.some(keyword => 
+                    lowerLine.includes(keyword.toLowerCase())
+                );
+                if (hasTotal) {
+                    const amountMatch = line.match(/[\d,\.]+(\.\d{2})?/);
+                    if (amountMatch && !receiptInfo.total) {
+                        receiptInfo.total = amountMatch[0];
+                    }
+                }
+                
+                // Tax extraction
+                const hasTax = patterns.taxKeywords.some(keyword => 
+                    lowerLine.includes(keyword.toLowerCase())
+                );
+                if (hasTax) {
+                    const taxMatch = line.match(/[\d,\.]+(\.\d{2})?/);
+                    if (taxMatch && !receiptInfo.tax) {
+                        receiptInfo.tax = taxMatch[0];
+                    }
+                }
+                
+                // Item extraction (lines with price patterns)
+                const pricePattern = /[\d,\.]+(\.\d{2})?/g;
+                const priceMatches = line.match(pricePattern);
+                
+                if (priceMatches && priceMatches.length > 0 && 
+                    !hasTotal && !hasTax && 
+                    line.length > 5 && 
+                    !lowerLine.includes('change') && 
+                    !lowerLine.includes('cash')) {
+                    
+                    const price = priceMatches[priceMatches.length - 1];
+                    const itemText = line.replace(pricePattern, '').trim();
+                    
+                    if (itemText.length > 2) {
+                        receiptInfo.items.push({
+                            name: itemText,
+                            price: price,
+                            quantity: '1'
+                        });
+                    }
+                }
+            });
+
+            return receiptInfo;
+        }
+
+        function detectCurrency(text) {
+            const currencyPatterns = {
+                'USD': /\$|USD|dollar/i,
+                'EUR': /€|EUR|euro/i,
+                'GBP': /£|GBP|pound/i,
+                'JPY': /¥|JPY|yen/i,
+                'CNY': /¥|CNY|yuan|rmb/i,
+                'KRW': /₩|KRW|won/i,
+                'VND': /₫|VND|đồng/i,
+                'THB': /฿|THB|baht/i,
+                'INR': /₹|INR|rupee/i,
+                'RUB': /₽|RUB|ruble/i
+            };
+            
+            for (const [currency, pattern] of Object.entries(currencyPatterns)) {
+                if (pattern.test(text)) {
+                    return currency;
+                }
+            }
+            return 'Unknown';
+        }
+
+        function displayResults(receiptInfo, rawText, language) {
+            const resultsContent = document.getElementById('resultsContent');
+            
+            const itemsHtml = receiptInfo.items.length > 0 ? 
+                receiptInfo.items.map(item => `
+                    <tr>
+                        <td>${item.name}</td>
+                        <td>${item.quantity}</td>
+                        <td style="text-align: right; font-weight: 600;">${item.price} ${receiptInfo.currency}</td>
+                    </tr>
+                `).join('') : 
+                '<tr><td colspan="3" style="text-align: center; color: #666;">No items found</td></tr>';
+
+            resultsContent.innerHTML = `
+                <div style="background: #e8f4fd; padding: 15px; border-radius: 10px; margin-bottom: 20px; border-left: 4px solid #4facfe;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-size: 1.2rem;">🌍</span>
+                        <div>
+                            <strong>Ngôn ngữ:</strong> ${getLanguageName(language)} | 
+                            <strong>Tiền tệ:</strong> ${receiptInfo.currency}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="info-label">Tên Cửa Hàng</div>
+                        <div class="info-value">${receiptInfo.storeName || 'Không xác định'}</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Số Điện Thoại</div>
+                        <div class="info-value">${receiptInfo.phone || 'Không xác định'}</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Ngày</div>
+                        <div class="info-value">${receiptInfo.date || 'Không xác định'}</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-label">Giờ</div>
+                        <div class="info-value">${receiptInfo.time || 'Không xác định'}</div>
+                    </div>
+                </div>
+
+                ${receiptInfo.tax ? `
+                    <div class="info-item" style="margin-bottom: 20px;">
+                        <div class="info-label">Thuế</div>
+                        <div class="info-value">${receiptInfo.tax} ${receiptInfo.currency}</div>
+                    </div>
+                ` : ''}
+
+                <h3 style="margin-bottom: 15px; color: #333;">📦 Danh Sách Sản Phẩm</h3>
+                <table class="items-table">
+                    <thead>
+                        <tr>
+                            <th>Tên Sản Phẩm</th>
+                            <th>Số Lượng</th>
+                            <th style="text-align: right;">Giá</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${itemsHtml}
+                    </tbody>
+                </table>
+
+                ${receiptInfo.total ? `
+                    <div class="total-section">
+                        <div style="font-size: 1.2rem;">💰 Tổng Cộng</div>
+                        <div class="total-amount">${receiptInfo.total} ${receiptInfo.currency}</div>
+                    </div>
+                ` : ''}
+
+                <details style="margin-top: 30px; background: #f8f9ff; padding: 20px; border-radius: 10px;">
+                    <summary style="cursor: pointer; font-weight: 600; color: #4facfe;">📝 Văn Bản Gốc Được Trích Xuất</summary>
+                    <pre style="margin-top: 15px; white-space: pre-wrap; font-size: 0.9rem; color: #555; line-height: 1.5;">${rawText}</pre>
+                </details>
+
+                <button class="btn" onclick="exportToExcel()" style="margin-right: 10px;">📊 Xuất Excel</button>
+                <button class="btn" onclick="copyToClipboard()" style="background: linear-gradient(135deg, #00b894 0%, #00cec9 100%);">📋 Sao Chép Dữ Liệu</button>
+            `;
+            
+        }
+    
+        function exportToExcel() {
+            
+            const resultsContent = document.getElementById('resultsContent');
+            if (!resultsContent.innerHTML.includes('info-grid')) {
+                alert('Không có dữ liệu để xuất!');
+                return;
+            }
+
+            // Extract data from the displayed results
+            const infoValues = Array.from(document.querySelectorAll('.info-value')).map(el => el.textContent);
+            const itemRows = Array.from(document.querySelectorAll('.items-table tbody tr')).map(row => {
+                const cells = row.querySelectorAll('td');
+                if (cells.length === 3) {
+                    return {
+                        name: cells[0].textContent,
+                        quantity: cells[1].textContent,
+                        price: cells[2].textContent.replace(/\s+/g, ' ').trim()
+                    };
+                }
+            fetch('', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'receiptData=' + encodeURIComponent(JSON.stringify(receiptInfo))
+})
+.then(response => response.json())
+.then(res => {
+    if(res.status === 'success'){
+        console.log('✅ Đã lưu vào database thành công');
+    } else {
+        console.error('❌ Lỗi lưu DB:', res.message);
+    }
+})
+.catch(err => console.error('❌ Lỗi fetch:', err));
+                return null;
+            }).filter(item => item !== null);
+
+            // Create workbook with multiple sheets
+            const wb = XLSX.utils.book_new();
+            
+            // Sheet 1: Thông tin cửa hàng
+            const storeInfo = [
+                ['THÔNG TIN HÓA ĐƠN', ''],
+                ['', ''],
+                ['Tên Cửa Hàng', infoValues[0] || 'Không xác định'],
+                ['Số Điện Thoại', infoValues[1] || 'Không xác định'],
+                ['Ngày', infoValues[2] || 'Không xác định'],
+                ['Giờ', infoValues[3] || 'Không xác định'],
+                ['Tiền Tệ', document.querySelector('.info-grid')?.parentElement?.textContent?.match(/Tiền tệ:\s*(\w+)/)?.[1] || 'Unknown'],
+                ['Tổng Cộng', document.querySelector('.total-amount')?.textContent || 'Không xác định'],
+                ['', ''],
+                ['Thời Gian Trích Xuất', new Date().toLocaleString('vi-VN')],
+                ['Ghi Chú', 'Dữ liệu được trích xuất bằng OCR - có thể cần kiểm tra lại']
+            ];
+            
+            const ws1 = XLSX.utils.aoa_to_sheet(storeInfo);
+            
+            // Style the header
+            ws1['A1'] = { v: 'THÔNG TIN HÓA ĐƠN', t: 's', s: { font: { bold: true, sz: 16 } } };
+            
+            // Set column widths
+            ws1['!cols'] = [
+                { wch: 25 }, // Column A
+                { wch: 30 }  // Column B
+            ];
+            
+            XLSX.utils.book_append_sheet(wb, ws1, 'Thông Tin Hóa Đơn');
+            
+            // Sheet 2: Danh sách sản phẩm
+            if (itemRows.length > 0) {
+                const itemsData = [
+                    ['DANH SÁCH SẢN PHẨM', '', ''],
+                    ['', '', ''],
+                    ['Tên Sản Phẩm', 'Số Lượng', 'Giá'],
+                    ...itemRows.map(item => [item.name, item.quantity, item.price])
+                ];
+                
+                // Add total row if available
+                const totalAmount = document.querySelector('.total-amount')?.textContent;
+                if (totalAmount) {
+                    itemsData.push(['', '', '']);
+                    itemsData.push(['TỔNG CỘNG', '', totalAmount]);
+                }
+                
+                const ws2 = XLSX.utils.aoa_to_sheet(itemsData);
+                
+                // Style the headers
+                ws2['A1'] = { v: 'DANH SÁCH SẢN PHẨM', t: 's', s: { font: { bold: true, sz: 16 } } };
+                ws2['A3'] = { v: 'Tên Sản Phẩm', t: 's', s: { font: { bold: true } } };
+                ws2['B3'] = { v: 'Số Lượng', t: 's', s: { font: { bold: true } } };
+                ws2['C3'] = { v: 'Giá', t: 's', s: { font: { bold: true } } };
+                
+                // Set column widths
+                ws2['!cols'] = [
+                    { wch: 40 }, // Column A - Tên sản phẩm
+                    { wch: 12 }, // Column B - Số lượng
+                    { wch: 15 }  // Column C - Giá
+                ];
+                
+                XLSX.utils.book_append_sheet(wb, ws2, 'Danh Sách Sản Phẩm');
+            }
+            
+            // Generate filename with timestamp
+            const now = new Date();
+            const timestamp = now.toISOString().slice(0, 19).replace(/[:-]/g, '').replace('T', '_');
+            const filename = `HoaDon_${timestamp}.xlsx`;
+            
+            // Save the file
+            XLSX.writeFile(wb, filename);
+            
+            // Show success message
+            alert(`✅ Đã xuất thành công file Excel: ${filename}`);
+        }
+
+        function copyToClipboard() {
+            const resultsContent = document.getElementById('resultsContent');
+            if (!resultsContent.innerHTML.includes('info-grid')) {
+                alert('Không có dữ liệu để sao chép!');
+                return;
+            }
+
+            const textContent = resultsContent.textContent;
+            navigator.clipboard.writeText(textContent).then(() => {
+                alert('✅ Đã sao chép thông tin hóa đơn vào clipboard!');
+            }).catch(() => {
+                alert('❌ Không thể sao chép. Vui lòng thử lại.');
+            });
+        }
+    </script>
+    
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'96d649a7c2a404b5',t:'MTc1NDkwMDE1My4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+
+</html>
